@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" />
+    <meta name="generator" content={Astro.generator} />
+    <title>Sensor DHT11</title>
+</head>
+
+<body>
+
+    <span
+        style="width:600px; display:flex; gap:0.5rem; flex-direction:row; align-items:center; justify-content:space-between;">
+        <h1>Sensor DHT11</h1>
+        <div id="status" class="disconnected">Disconnected</div>
+    </span>
+    <div class="cards">
+        <div class="card temp">
+            <div class="label">Temperatura</div>
+            <div class="value" id="temp">--</div>
+            <div class="unit">°C</div>
+        </div>
+        <div class="card hum">
+            <div class="label">Humedad</div>
+            <div class="value" id="hum">--</div>
+            <div class="unit">%</div>
+        </div>
+    </div>
+
+    <div id="log"></div>
+
+    <script>
+        const WS_URL = 'ws://localhost:3000';
+        const statusEl = document.getElementById('status');
+        const tempEl = document.getElementById('temp');
+        const humEl = document.getElementById('hum');
+        const logEl = document.getElementById('log');
+
+        // Log helper
+        function log(msg) {
+            const p = document.createElement('p');
+            p.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+            logEl.prepend(p);
+            while (logEl.children.length > 50) logEl.lastChild.remove();
+        }
+
+        // Connect to WebSocket
+        function connect() {
+            const ws = new WebSocket(WS_URL);
+
+            ws.onopen = () => {
+                statusEl.textContent = 'Connected';
+                statusEl.className = 'connected';
+                log('WebSocket connected');
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const { temperature, humidity, timestamp } = JSON.parse(event.data);
+                    if (temperature !== undefined) tempEl.textContent = Number(temperature).toFixed(1);
+                    if (humidity !== undefined) humEl.textContent = Number(humidity).toFixed(1);
+                    log(`T: ${temperature}°C  H: ${humidity}%`);
+                } catch (e) {
+                    log('Bad payload: ' + event.data);
+                }
+            };
+
+            ws.onclose = () => {
+                statusEl.textContent = 'Disconnected';
+                statusEl.className = 'disconnected';
+                log('WebSocket closed — reconnecting in 3 s…');
+                setTimeout(connect, 3000);
+            };
+
+            ws.onerror = (err) => {
+                log('WebSocket error');
+                ws.close();
+            };
+        }
+
+        connect();
+    </script>
+</body>
+
+</html>
+
+<style is:global>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    body {
+        font-family: system-ui, -apple-system, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        gap: 2rem;
+    }
+
+    h1 {
+        font-size: 1.6rem;
+        letter-spacing: 0.05em;
+    }
+
+    #status {
+        padding: 0.4rem 1rem;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        font-weight: 600;
+    }
+
+    #status.connected {
+        background: #065f46;
+        color: #6ee7b7;
+    }
+
+    #status.disconnected {
+        background: #7f1d1d;
+        color: #fca5a5;
+    }
+
+    .cards {
+        width: 600px;
+        display: flex;
+        gap: 2rem;
+        justify-content: center;
+    }
+
+    .card {
+        background: #afafaf30;
+        border-radius: 1rem;
+        padding: 2rem 3rem;
+        text-align: center;
+        width: 100%;
+    }
+
+    .card .label {
+        font-size: 0.9rem;
+        color: #94a3b8;
+        margin-bottom: 0.5rem;
+    }
+
+    .card .value {
+        font-size: 3rem;
+        font-weight: 700;
+    }
+
+    .card .unit {
+        font-size: 1.2rem;
+        color: #64748b;
+    }
+
+    .temp .value {
+        color: #f97316;
+    }
+
+    .hum .value {
+        color: #38bdf8;
+    }
+
+    #log {
+        width: min(90vw, 600px);
+        max-height: 200px;
+        overflow-y: auto;
+        background: #e8e8e8;
+        border-radius: 0.75rem;
+        padding: 1rem;
+        font-family: monospace;
+        font-size: 0.8rem;
+        color: #55595e;
+    }
+
+    #log p {
+        margin: 0.15rem 0;
+    }
+</style>
